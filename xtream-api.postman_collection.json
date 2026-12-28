@@ -1,0 +1,205 @@
+{
+  "info": {
+    "name": "xtreamcode.codes — Xtream Codes API",
+    "description": "Every request documented at https://xtreamcode.codes/guides/xtream-api-endpoints/, with the server URL, username and password as collection variables. Set `server`, `username` and `password` in the collection variables before sending anything. Requests send credentials in the query string, so clear the saved values and use an environment with a secret type if you share this collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "server", "value": "http://demo.example:8080", "type": "string" },
+    { "key": "username", "value": "u1", "type": "string" },
+    { "key": "password", "value": "p1", "type": "string" },
+    { "key": "category_id", "value": "1", "type": "string" },
+    { "key": "stream_id", "value": "1024", "type": "string" },
+    { "key": "vod_id", "value": "1024", "type": "string" },
+    { "key": "series_id", "value": "7", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Account",
+      "item": [
+        {
+          "name": "Account and server info (no action)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}",
+            "description": "The call to make first. `auth: 1` means the line was accepted; `auth: 0` or a status other than Active means the credentials reached the panel and the line is the problem. `server_info` carries the ports the player should use."
+          }
+        },
+        {
+          "name": "Account — path form /player_api/user/pass",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api/{{username}}/{{password}}",
+            "description": "Some panels answer the account call at a path instead of a query string. Not every server implements it; a 404 here while the query form works is normal."
+          }
+        },
+        {
+          "name": "Account via panel_api.php (rewrite enabled)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/panel_api.php?username={{username}}&password={{password}}",
+            "description": "Older players call panel_api.php. Panels that support it answer as player_api.php; on panels without the rewrite this returns a 404."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Live TV",
+      "item": [
+        {
+          "name": "Live categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_live_categories",
+            "description": "Array of live categories for this line's bouquets. category_id values feed the next request."
+          }
+        },
+        {
+          "name": "Live streams (whole line-up)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_live_streams",
+            "description": "Every live channel the line may watch. On a large panel this is a slow response; page by category instead."
+          }
+        },
+        {
+          "name": "Live streams — one category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_live_streams&category_id={{category_id}}",
+            "description": "Same shape, filtered by category_id. stream_id in the response is the number that goes into the play URL."
+          }
+        }
+      ]
+    },
+    {
+      "name": "VOD and series",
+      "item": [
+        {
+          "name": "VOD categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_vod_categories",
+            "description": "Movie categories."
+          }
+        },
+        {
+          "name": "VOD streams",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_vod_streams&category_id={{category_id}}",
+            "description": "Movies, optionally filtered. Drop the category_id parameter for the whole catalogue."
+          }
+        },
+        {
+          "name": "VOD info — one movie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_vod_info&vod_id={{vod_id}}",
+            "description": "Plot, cast, artwork, duration and container_extension for one movie. A wrong vod_id returns an empty info object rather than an error on most panels."
+          }
+        },
+        {
+          "name": "Series categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_series_categories",
+            "description": "Series categories."
+          }
+        },
+        {
+          "name": "Series list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_series",
+            "description": "All series, or one category with category_id."
+          }
+        },
+        {
+          "name": "Series info — seasons and episodes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_series_info&series_id={{series_id}}",
+            "description": "Episodes grouped by season, each with its own id and container_extension."
+          }
+        }
+      ]
+    },
+    {
+      "name": "EPG",
+      "item": [
+        {
+          "name": "Short EPG (next programmes)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_short_epg&stream_id={{stream_id}}&limit=5",
+            "description": "The programme now plus the next ones. limit defaults to 4 when omitted. Titles and descriptions are base64."
+          }
+        },
+        {
+          "name": "Full EPG for one stream",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/player_api.php?username={{username}}&password={{password}}&action=get_simple_data_table&stream_id={{stream_id}}",
+            "description": "The whole guide for that stream, past programmes included, with now_playing and has_archive flags."
+          }
+        },
+        {
+          "name": "Guide file (xmltv.php)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/xmltv.php?username={{username}}&password={{password}}",
+            "description": "XMLTV for the line's channels. Base64 is not used here: titles and descriptions are plain XML."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Playlist",
+      "item": [
+        {
+          "name": "Playlist — m3u_plus, MPEG-TS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/get.php?username={{username}}&password={{password}}&type=m3u_plus&output=ts",
+            "description": "Extended M3U with tvg-id, tvg-name, tvg-logo and group-title, pointing at .ts stream URLs."
+          }
+        },
+        {
+          "name": "Playlist — m3u_plus, HLS",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/get.php?username={{username}}&password={{password}}&type=m3u_plus&output=m3u8",
+            "description": "The same playlist with .m3u8 stream URLs. output accepts the formats the line is allowed to play: ts and m3u8."
+          }
+        },
+        {
+          "name": "Playlist — plain m3u",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{server}}/get.php?username={{username}}&password={{password}}&type=m3u",
+            "description": "Bare M3U: names and URLs, no tvg-* attributes and no group-title."
+          }
+        }
+      ]
+    }
+  ]
+}

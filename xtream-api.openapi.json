@@ -1,0 +1,841 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Xtream Codes Player API",
+    "version": "1.1.0",
+    "summary": "A machine-readable description of the player-facing Xtream Codes API, transcribed from the documentation at xtreamcode.codes.",
+    "description": "The ten named player_api.php actions, the bare account call, xmltv.php and the live, movie and series stream paths come from the vendor's own Player API v2 notes, which survive only as an archived forum post. get.php, the timeshift path and the path form of the account call are not in those notes: they are documented here from the behaviour panel implementations share, which is why the file describes shapes rather than guaranteeing them.\n\nTwo consequences worth knowing before you generate code from this:\n\n1. Fields the notes did not fix are typed permissively. IDs, counters and archive flags are commonly strings on some panels and numbers on others, so the schemas allow both.\n2. Panel forks add behaviour this file deliberately omits: get_all_channels, panel_api.php, get_epg and the MAG/Stalker portal some servers expose. If a client works against one panel and fails against another with the same credentials, check the endpoint guide's 'Where panels differ' section first.\n\nThis is a description of an undocumented protocol, not an authority over it. No live panel was used to produce it. Where the guides on the site are more specific than this file, the guides win.",
+    "contact": {
+      "name": "xtreamcode.codes",
+      "url": "https://xtreamcode.codes/about/"
+    }
+  },
+  "externalDocs": {
+    "description": "The endpoint reference these definitions were transcribed from",
+    "url": "https://xtreamcode.codes/guides/xtream-api-endpoints/"
+  },
+  "servers": [
+    {
+      "url": "{server}",
+      "description": "The provider's origin: scheme, host and port, with no path. Panels commonly listen on 8080 for HTTP and 25461 or 8443 for HTTPS.",
+      "variables": {
+        "server": {
+          "default": "http://demo.example:8080",
+          "description": "Origin only, for example http://demo.example:8080"
+        }
+      }
+    }
+  ],
+  "tags": [
+    { "name": "account", "description": "Authenticate and read the line's state." },
+    { "name": "live", "description": "Live categories and channels." },
+    { "name": "vod", "description": "Movies and series." },
+    { "name": "epg", "description": "Programme guide for a single channel." },
+    { "name": "playlist", "description": "The M3U rendering of the same data." },
+    { "name": "stream", "description": "Play URLs constructed by the client, not returned by the API." }
+  ],
+  "paths": {
+    "/player_api.php": {
+      "get": {
+        "tags": ["account", "live", "vod", "epg"],
+        "summary": "Account call and every documented action",
+        "description": "With no action parameter this authenticates and returns the account plus server info — the first call to make when diagnosing a failure, because it separates 'address unreachable' from 'line not active'.\n\nWith an action it returns that action's payload. Mapping: no action → AccountResponse; get_live_categories / get_vod_categories / get_series_categories → CategoryList; get_live_streams → LiveStreamList; get_vod_streams → VodStreamList; get_vod_info → VodInfo; get_series → SeriesList; get_series_info → SeriesInfo; get_short_epg / get_simple_data_table → EpgListings.\n\nThere is no token and no session: every call carries the username and password in the query string, in clear text over the default HTTP configuration.",
+        "operationId": "playerApi",
+        "parameters": [
+          { "$ref": "#/components/parameters/username" },
+          { "$ref": "#/components/parameters/password" },
+          { "$ref": "#/components/parameters/action" },
+          { "$ref": "#/components/parameters/categoryId" },
+          { "$ref": "#/components/parameters/vodId" },
+          { "$ref": "#/components/parameters/seriesId" },
+          { "$ref": "#/components/parameters/streamId" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account, an array of rows, or one record — depending on the action sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    { "$ref": "#/components/schemas/AccountResponse" },
+                    { "$ref": "#/components/schemas/AccountRejected" },
+                    { "$ref": "#/components/schemas/CategoryList" },
+                    { "$ref": "#/components/schemas/LiveStreamList" },
+                    { "$ref": "#/components/schemas/VodStreamList" },
+                    { "$ref": "#/components/schemas/VodInfo" },
+                    { "$ref": "#/components/schemas/SeriesList" },
+                    { "$ref": "#/components/schemas/SeriesInfo" },
+                    { "$ref": "#/components/schemas/EpgListings" }
+                  ]
+                },
+                "examples": {
+                  "account_active": {
+                    "summary": "No action — an active line",
+                    "value": {
+                      "user_info": {
+                        "username": "u1",
+                        "password": "p1",
+                        "message": "",
+                        "auth": 1,
+                        "status": "Active",
+                        "exp_date": "1767225600",
+                        "is_trial": "0",
+                        "active_cons": "1",
+                        "created_at": "1735689600",
+                        "max_connections": "2",
+                        "allowed_output_formats": ["m3u8", "ts"]
+                      },
+                      "server_info": {
+                        "url": "demo.example",
+                        "port": "8080",
+                        "https_port": "8443",
+                        "server_protocol": "http",
+                        "rtmp_port": "25462",
+                        "timezone": "Europe/London",
+                        "timestamp_now": 1767225600,
+                        "time_now": "2026-01-01 00:00:00"
+                      }
+                    }
+                  },
+                  "live_categories": {
+                    "summary": "action=get_live_categories",
+                    "value": [
+                      { "category_id": "1", "category_name": "UK | Entertainment", "parent_id": 0 }
+                    ]
+                  },
+                  "live_streams": {
+                    "summary": "action=get_live_streams",
+                    "value": [
+                      {
+                        "num": 1,
+                        "name": "BBC One HD",
+                        "stream_type": "live",
+                        "stream_id": 1024,
+                        "stream_icon": "https://demo.example/logos/bbc1.png",
+                        "epg_channel_id": "bbc1.uk",
+                        "added": "1735689600",
+                        "category_id": "1",
+                        "tv_archive": 1,
+                        "tv_archive_duration": 7,
+                        "direct_source": "",
+                        "custom_sid": ""
+                      }
+                    ]
+                  },
+                  "vod_streams": {
+                    "summary": "action=get_vod_streams",
+                    "value": [
+                      {
+                        "num": 1,
+                        "name": "Example Film (2024)",
+                        "stream_type": "movie",
+                        "stream_id": 55012,
+                        "stream_icon": "https://demo.example/posters/example.jpg",
+                        "rating": "7.1",
+                        "rating_5based": 3.5,
+                        "added": "1735689600",
+                        "category_id": "12",
+                        "container_extension": "mkv"
+                      }
+                    ]
+                  },
+                  "series_info": {
+                    "summary": "action=get_series_info",
+                    "value": {
+                      "seasons": [{ "season_number": 1, "name": "Season 1", "episode_count": 8 }],
+                      "info": { "name": "Example Show", "plot": "Example plot.", "cover": "https://demo.example/covers/example.jpg" },
+                      "episodes": {
+                        "1": [
+                          {
+                            "id": "770011",
+                            "episode_num": 1,
+                            "title": "Pilot",
+                            "container_extension": "mp4",
+                            "info": {}
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "short_epg": {
+                    "summary": "action=get_short_epg — titles and descriptions are base64",
+                    "value": {
+                      "epg_listings": [
+                        {
+                          "id": "2938",
+                          "epg_id": "12",
+                          "title": "TmV3cyBhdCBPbmU=",
+                          "description": "TGF0ZXN0IGhlYWRsaW5lcy4=",
+                          "start": "2026-01-01 12:00:00",
+                          "end": "2026-01-01 13:00:00",
+                          "now_playing": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "502": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "504": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/player_api/{username}/{password}": {
+      "get": {
+        "tags": ["account"],
+        "summary": "Account call in path form",
+        "description": "Some panels accept the credentials as path segments instead of query parameters. Useful for a client that cannot build a query string; not every server implements it, so treat a 404 here as 'unsupported on this panel' rather than 'bad credentials'.",
+        "operationId": "playerApiPath",
+        "parameters": [
+          { "name": "username", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "password", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account and server info — the same body the query form returns.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AccountResponse" }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/get.php": {
+      "get": {
+        "tags": ["playlist"],
+        "summary": "Playlist endpoint — the same data as extended M3U",
+        "description": "Not present in the vendor notes; every player uses it anyway. Returns ordinary extended M3U text — one #EXTINF line per stream — rather than JSON. With type=m3u_plus the tvg-id, tvg-name, tvg-logo and group-title attributes are filled in from the panel.",
+        "operationId": "getPlaylist",
+        "parameters": [
+          { "$ref": "#/components/parameters/username" },
+          { "$ref": "#/components/parameters/password" },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "description": "m3u_plus adds tvg-* and group-title attributes. Panels also accept simple, webtvlist and set-top-box formats, but those are panel behaviour, not vendor behaviour.",
+            "schema": { "type": "string", "enum": ["m3u_plus", "m3u"] }
+          },
+          {
+            "name": "output",
+            "in": "query",
+            "required": false,
+            "description": "Container for the stream URLs. These are the two documented values; HLS is m3u8, there is no hls value.",
+            "schema": { "type": "string", "enum": ["ts", "m3u8"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Extended M3U playlist text.",
+            "content": {
+              "audio/x-mpegurl": {
+                "schema": { "type": "string" },
+                "example": "#EXTM3U\n#EXTINF:-1 tvg-id=\"bbc1.uk\" tvg-name=\"BBC One HD\" tvg-logo=\"https://demo.example/logos/bbc1.png\" group-title=\"UK | Entertainment\",BBC One HD\nhttp://demo.example:8080/live/u1/p1/1024.ts"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/xmltv.php": {
+      "get": {
+        "tags": ["epg"],
+        "summary": "Whole programme guide as XMLTV",
+        "description": "Returns the complete guide for the line as XMLTV. Usually cached and compressed by the panel, so it may be the largest single response the API serves. Programme times carry a UTC offset (+0000); the per-channel get_short_epg action uses local panel time instead.",
+        "operationId": "getXmltv",
+        "parameters": [
+          { "$ref": "#/components/parameters/username" },
+          { "$ref": "#/components/parameters/password" }
+        ],
+        "responses": {
+          "200": {
+            "description": "An XMLTV document — a tv root with channel and programme elements.",
+            "content": {
+              "application/xml": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/live/{username}/{password}/{stream_id}.ts": {
+      "get": {
+        "tags": ["stream"],
+        "summary": "Live channel as MPEG-TS",
+        "description": "The API never returns a play URL per item; the client builds it from the account and the stream_id out of get_live_streams. MPEG-TS is playable by VLC and most hardware decoders but heavy on bandwidth. A successful request normally redirects to the streaming server rather than serving bytes directly.",
+        "operationId": "playLiveTs",
+        "parameters": [
+          { "$ref": "#/components/parameters/usernamePath" },
+          { "$ref": "#/components/parameters/passwordPath" },
+          { "$ref": "#/components/parameters/streamIdPath" }
+        ],
+        "responses": {
+          "302": {
+            "$ref": "#/components/responses/RedirectToStream"
+          },
+          "200": {
+            "description": "The stream itself, when the panel serves bytes instead of redirecting.",
+            "content": {
+              "video/mp2t": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/live/{username}/{password}/{stream_id}.m3u8": {
+      "get": {
+        "tags": ["stream"],
+        "summary": "Live channel as HLS",
+        "description": "The HLS variant of the same stream. Better on mobile and often the only option a panel exposes over a CDN. If a channel plays audio but no video on a set-top box, switching output format is usually the fix.",
+        "operationId": "playLiveHls",
+        "parameters": [
+          { "$ref": "#/components/parameters/usernamePath" },
+          { "$ref": "#/components/parameters/passwordPath" },
+          { "$ref": "#/components/parameters/streamIdPath" }
+        ],
+        "responses": {
+          "302": {
+            "$ref": "#/components/responses/RedirectToStream"
+          },
+          "200": {
+            "description": "An HLS playlist referencing media segments.",
+            "content": {
+              "application/vnd.apple.mpegurl": { "schema": { "type": "string" } }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/movie/{username}/{password}/{stream_id}.{container_extension}": {
+      "get": {
+        "tags": ["stream"],
+        "summary": "Movie file",
+        "description": "Uses the stream_id and container_extension from get_vod_streams. Movies and episodes share the stream directory but not the IDs: an episode uses its own id from inside get_series_info.",
+        "operationId": "playMovie",
+        "parameters": [
+          { "$ref": "#/components/parameters/usernamePath" },
+          { "$ref": "#/components/parameters/passwordPath" },
+          { "$ref": "#/components/parameters/streamIdPath" },
+          {
+            "name": "container_extension",
+            "in": "path",
+            "required": true,
+            "description": "The container_extension reported for that movie — mkv, mp4, avi and so on. Not every panel honours an extension other than the one it issued.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "302": {
+            "$ref": "#/components/responses/RedirectToStream"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/series/{username}/{password}/{episode_id}.{container_extension}": {
+      "get": {
+        "tags": ["stream"],
+        "summary": "Series episode file",
+        "description": "Uses the episode's own id and container_extension from get_series_info — not the series_id.",
+        "operationId": "playEpisode",
+        "parameters": [
+          { "$ref": "#/components/parameters/usernamePath" },
+          { "$ref": "#/components/parameters/passwordPath" },
+          {
+            "name": "episode_id",
+            "in": "path",
+            "required": true,
+            "description": "The id of the episode inside get_series_info.",
+            "schema": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+          },
+          {
+            "name": "container_extension",
+            "in": "path",
+            "required": true,
+            "description": "The episode's container_extension from get_series_info.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "302": {
+            "$ref": "#/components/responses/RedirectToStream"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/timeshift/{username}/{password}/{duration}/{start}/{stream_id}.ts": {
+      "get": {
+        "tags": ["stream"],
+        "summary": "Catch-up stream",
+        "description": "Available only where get_live_streams reported tv_archive — the duration in days — for that channel. duration is the length to request and start the programme start time the panel expects; both live in the player's implementation, not in a vendor document, so test against the panel in front of you.",
+        "operationId": "playTimeshift",
+        "parameters": [
+          { "$ref": "#/components/parameters/usernamePath" },
+          { "$ref": "#/components/parameters/passwordPath" },
+          {
+            "name": "duration",
+            "in": "path",
+            "required": true,
+            "description": "Length of the catch-up window to request.",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "start",
+            "in": "path",
+            "required": true,
+            "description": "Programme start time as the panel expects it.",
+            "schema": { "type": "string" }
+          },
+          { "$ref": "#/components/parameters/streamIdPath" }
+        ],
+        "responses": {
+          "302": {
+            "$ref": "#/components/responses/RedirectToStream"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "username": {
+        "name": "username",
+        "in": "query",
+        "required": true,
+        "description": "The line's username, as given by the provider.",
+        "schema": { "type": "string" }
+      },
+      "password": {
+        "name": "password",
+        "in": "query",
+        "required": true,
+        "description": "The line's password. Sent on every request — there is no token to send instead.",
+        "schema": { "type": "string" }
+      },
+      "action": {
+        "name": "action",
+        "in": "query",
+        "required": false,
+        "description": "Omit for the account call. The ten values below are the actions in the vendor's Player API v2 notes; anything else is panel behaviour.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "get_live_categories",
+            "get_live_streams",
+            "get_vod_categories",
+            "get_vod_streams",
+            "get_vod_info",
+            "get_series_categories",
+            "get_series",
+            "get_series_info",
+            "get_short_epg",
+            "get_simple_data_table"
+          ]
+        },
+        "example": "get_live_categories"
+      },
+      "categoryId": {
+        "name": "category_id",
+        "in": "query",
+        "required": false,
+        "description": "Filters get_live_streams, get_vod_streams and get_series to one category. Omitting it returns the whole lineup, which is fine on a small panel and slow on a 20,000-channel one. category_id may be an empty string or \"0\" for uncategorised items, so it is not a reliable 'everything' query.",
+        "schema": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+      },
+      "vodId": {
+        "name": "vod_id",
+        "in": "query",
+        "required": false,
+        "description": "Identifies one movie for get_vod_info.",
+        "schema": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+      },
+      "seriesId": {
+        "name": "series_id",
+        "in": "query",
+        "required": false,
+        "description": "Identifies one series for get_series_info.",
+        "schema": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+      },
+      "streamId": {
+        "name": "stream_id",
+        "in": "query",
+        "required": false,
+        "description": "Identifies one channel — required by get_short_epg and get_simple_data_table, and the number that goes into the play URL.",
+        "schema": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "How many listings get_short_epg returns. Four when omitted.",
+        "schema": { "type": "integer", "default": 4, "minimum": 1 }
+      },
+      "usernamePath": {
+        "name": "username",
+        "in": "path",
+        "required": true,
+        "description": "The line's username, as a path segment.",
+        "schema": { "type": "string" }
+      },
+      "passwordPath": {
+        "name": "password",
+        "in": "path",
+        "required": true,
+        "description": "The line's password, as a path segment.",
+        "schema": { "type": "string" }
+      },
+      "streamIdPath": {
+        "name": "stream_id",
+        "in": "path",
+        "required": true,
+        "description": "The stream_id of the channel, as reported by get_live_streams.",
+        "schema": { "oneOf": [{ "type": "string" }, { "type": "integer" }] }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Malformed request — commonly an unencoded & or space in the query string, or a missing parameter. Indirectly the credential may be fine but never reached the panel.",
+        "content": {
+          "text/html": { "schema": { "type": "string" } }
+        }
+      },
+      "Unauthorized": {
+        "description": "The web server, WAF or CDN refused the request before the panel application saw it.",
+        "content": {
+          "text/html": { "schema": { "type": "string" } }
+        }
+      },
+      "Forbidden": {
+        "description": "Refused — either the line was rejected or the request tripped a rate limit. Read the response body: the account JSON with auth:0 is the panel answering, not the web server.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/AccountRejected" }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "No route matched. Usually a wrong path after the host and port, or an action the panel does not implement.",
+        "content": {
+          "text/html": { "schema": { "type": "string" } }
+        }
+      },
+      "TooManyRequests": {
+        "description": "The panel is rate limiting. Aggressive clients that request every category for a large lineup in a burst are the usual cause; the ban that follows also makes a genuine login fail.",
+        "content": {
+          "text/plain": { "schema": { "type": "string" } }
+        }
+      },
+      "ServerError": {
+        "description": "The panel or its upstream failed. 500, 502, 503 and 504 are all infrastructure answers rather than credential answers.",
+        "content": {
+          "text/html": { "schema": { "type": "string" } }
+        }
+      },
+      "RedirectToStream": {
+        "description": "Normal success path for a stream URL: 302 with a Location header pointing at the streaming server or CDN edge that will serve the bytes.",
+        "headers": {
+          "Location": {
+            "description": "Absolute URL of the streaming server holding the media.",
+            "schema": { "type": "string", "format": "uri" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "AccountResponse": {
+        "type": "object",
+        "description": "Returned by the account call (no action) when the credentials are accepted.",
+        "required": ["user_info", "server_info"],
+        "properties": {
+          "user_info": { "$ref": "#/components/schemas/UserInfo" },
+          "server_info": { "$ref": "#/components/schemas/ServerInfo" }
+        },
+        "additionalProperties": true
+      },
+      "AccountRejected": {
+        "type": "object",
+        "description": "The panel reached a decision and refused the line. auth is 0; message or status says why. Editing the URL or password cannot fix this.",
+        "required": ["user_info"],
+        "properties": {
+          "user_info": {
+            "type": "object",
+            "required": ["auth"],
+            "properties": {
+              "username": { "type": "string" },
+              "password": { "type": "string" },
+              "message": { "type": "string", "description": "Human-readable reason, often empty when status carries it." },
+              "auth": { "type": ["integer", "string"], "description": "0 means rejected." },
+              "status": {
+                "type": "string",
+                "description": "Active, Expired, Banned or Disabled. Missing on some panels when auth is 0.",
+                "enum": ["Active", "Expired", "Banned", "Disabled"]
+              },
+              "exp_date": { "type": ["string", "null"], "description": "Unix timestamp as a string; null means no expiry." }
+            },
+            "additionalProperties": true
+          },
+          "server_info": { "$ref": "#/components/schemas/ServerInfo" }
+        },
+        "additionalProperties": true
+      },
+      "UserInfo": {
+        "type": "object",
+        "description": "The line itself. Note that password is echoed back — every request and every stored response contains it in clear text.",
+        "required": ["auth", "status"],
+        "properties": {
+          "username": { "type": "string" },
+          "password": { "type": "string", "description": "Echoed back by the panel. Treat any saved account response as a secret." },
+          "message": { "type": "string" },
+          "auth": { "type": ["integer", "string"], "description": "1 accepted, 0 rejected. The single most useful field in the API." },
+          "status": { "type": "string", "enum": ["Active", "Expired", "Banned", "Disabled"] },
+          "exp_date": { "type": ["string", "null"], "description": "Unix timestamp as a string; null means no expiry." },
+          "is_trial": { "type": ["string", "integer"], "description": "\"0\" or \"1\"; a string on most panels." },
+          "active_cons": { "type": ["string", "integer"], "description": "Connections in use right now. A working login can still fail to play when this has reached max_connections." },
+          "created_at": { "type": ["string", "integer"], "description": "Unix timestamp as a string." },
+          "max_connections": { "type": ["string", "integer"] },
+          "allowed_output_formats": {
+            "type": "array",
+            "description": "Which containers this line may use.",
+            "items": { "type": "string", "enum": ["ts", "m3u8"] }
+          }
+        },
+        "additionalProperties": true
+      },
+      "ServerInfo": {
+        "type": "object",
+        "description": "The panel's own view of itself. timezone is the reference for EPG times.",
+        "properties": {
+          "url": { "type": "string" },
+          "port": { "type": ["string", "integer"] },
+          "https_port": { "type": ["string", "integer"] },
+          "server_protocol": { "type": "string", "description": "http or https." },
+          "rtmp_port": { "type": ["string", "integer"], "description": "Legacy RTMP port; irrelevant to HTTP playback but still reported." },
+          "timezone": { "type": "string", "description": "IANA name, for example Europe/London." },
+          "timestamp_now": { "type": ["integer", "string"] },
+          "time_now": { "type": "string", "description": "YYYY-MM-DD HH:MM:SS in the panel's timezone." }
+        },
+        "additionalProperties": true
+      },
+      "CategoryList": {
+        "type": "array",
+        "description": "Returned by get_live_categories, get_vod_categories and get_series_categories. An empty array means the action ran and matched no rows.",
+        "items": { "$ref": "#/components/schemas/Category" }
+      },
+      "Category": {
+        "type": "object",
+        "required": ["category_id", "category_name"],
+        "properties": {
+          "category_id": { "type": ["string", "integer"] },
+          "category_name": { "type": "string" },
+          "parent_id": { "type": ["string", "integer"], "description": "0 when the category is top level." }
+        },
+        "additionalProperties": true
+      },
+      "LiveStreamList": {
+        "type": "array",
+        "description": "Returned by get_live_streams, for the whole lineup or one category.",
+        "items": { "$ref": "#/components/schemas/LiveStream" }
+      },
+      "LiveStream": {
+        "type": "object",
+        "required": ["stream_id", "name"],
+        "properties": {
+          "num": { "type": ["integer", "string"] },
+          "name": { "type": "string" },
+          "stream_type": { "type": "string", "enum": ["live"] },
+          "stream_id": { "type": ["string", "integer"], "description": "The number that goes into the play URL." },
+          "stream_icon": { "type": "string", "format": "uri" },
+          "epg_channel_id": { "type": "string", "description": "The key into the guide. Empty on channels with no EPG." },
+          "added": { "type": ["string", "integer"], "description": "Unix timestamp as a string." },
+          "category_id": { "type": ["string", "integer"], "description": "May be an empty string for uncategorised items." },
+          "tv_archive": { "type": ["integer", "string"], "description": "1 means catch-up exists for this channel." },
+          "tv_archive_duration": { "type": ["integer", "string"], "description": "Catch-up window in days." },
+          "direct_source": { "type": "string" },
+          "custom_sid": { "type": "string" }
+        },
+        "additionalProperties": true
+      },
+      "VodStreamList": {
+        "type": "array",
+        "description": "Returned by get_vod_streams.",
+        "items": { "$ref": "#/components/schemas/VodStream" }
+      },
+      "VodStream": {
+        "type": "object",
+        "required": ["stream_id", "name"],
+        "properties": {
+          "num": { "type": ["integer", "string"] },
+          "name": { "type": "string" },
+          "stream_type": { "type": "string", "enum": ["movie"] },
+          "stream_id": { "type": ["string", "integer"] },
+          "stream_icon": { "type": "string", "format": "uri", "description": "Poster artwork." },
+          "rating": { "type": ["string", "number"], "description": "As supplied; commonly a string such as \"7.1\"." },
+          "rating_5based": { "type": ["number", "string"], "description": "The same rating on a five-point scale." },
+          "added": { "type": ["string", "integer"] },
+          "category_id": { "type": ["string", "integer"] },
+          "container_extension": { "type": "string", "description": "Extension to use in the play URL." }
+        },
+        "additionalProperties": true
+      },
+      "VodInfo": {
+        "type": "object",
+        "description": "Returned by get_vod_info: one movie with plot, cast, artwork and file extension. The field names below the top level vary between panels and the vendor notes never fixed them, so this schema is deliberately open — read the keys you get rather than assuming them. The play URL uses the movie's stream_id and container_extension.",
+        "properties": {
+          "info": {
+            "type": "object",
+            "description": "Movie metadata — plot, cast, director, genre, artwork and the container extension, named per panel.",
+            "additionalProperties": true
+          },
+          "movie_data": {
+            "type": "object",
+            "description": "The row from get_vod_streams, repeated.",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "SeriesList": {
+        "type": "array",
+        "description": "Returned by get_series: one row per series, with the same stream_id/name/category_id conventions as the other list actions and its own artwork field. Field names vary by panel; treat the row as a keyed object rather than a fixed contract.",
+        "items": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "SeriesInfo": {
+        "type": "object",
+        "description": "Returned by get_series_info: the seasons, the series metadata and a map of episodes. The episodes map is keyed by season number as a string, which breaks naive parsers because the keys are not in numeric order above season 9.",
+        "properties": {
+          "seasons": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Season" }
+          },
+          "info": {
+            "type": "object",
+            "description": "Series metadata — name, plot, cover.",
+            "additionalProperties": true
+          },
+          "episodes": {
+            "type": "object",
+            "description": "Season number as a string key, mapping to that season's episodes.",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "$ref": "#/components/schemas/Episode" }
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "Season": {
+        "type": "object",
+        "properties": {
+          "season_number": { "type": ["integer", "string"] },
+          "name": { "type": "string" },
+          "episode_count": { "type": ["integer", "string"] }
+        },
+        "additionalProperties": true
+      },
+      "Episode": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": ["string", "integer"], "description": "The episode id that goes into the /series/ play URL — not the series_id." },
+          "episode_num": { "type": ["string", "integer"] },
+          "title": { "type": "string" },
+          "container_extension": { "type": "string" },
+          "info": {
+            "type": "object",
+            "description": "Episode metadata; keys vary by panel.",
+            "additionalProperties": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "EpgListings": {
+        "type": "object",
+        "description": "Returned by get_short_epg and get_simple_data_table: listings for one channel.",
+        "required": ["epg_listings"],
+        "properties": {
+          "epg_listings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EpgListing" }
+          }
+        },
+        "additionalProperties": true
+      },
+      "EpgListing": {
+        "type": "object",
+        "description": "One programme. title and description are base64-encoded and must be decoded; times are YYYY-MM-DD HH:MM:SS in local panel time, unlike the +0000 offset form xmltv.php uses.",
+        "properties": {
+          "id": { "type": ["string", "integer"] },
+          "epg_id": { "type": ["string", "integer"] },
+          "title": { "type": "string", "contentEncoding": "base64" },
+          "description": { "type": "string", "contentEncoding": "base64" },
+          "start": { "type": "string" },
+          "end": { "type": "string" },
+          "now_playing": { "type": ["integer", "string"], "description": "1 for the listing on air now." }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}
